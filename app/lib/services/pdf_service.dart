@@ -266,7 +266,7 @@ class PdfService {
       pw.Page(
         pageFormat: const PdfPageFormat(
           58 * PdfPageFormat.mm,
-          160 * PdfPageFormat.mm,
+          220 * PdfPageFormat.mm,
           marginAll: 3 * PdfPageFormat.mm,
         ),
         build: (context) => pw.Container(
@@ -280,7 +280,7 @@ class PdfService {
                   child: pw.Text(
                     companyName,
                     style: pw.TextStyle(
-                      fontSize: 17,
+                      fontSize: 14,
                       fontWeight: pw.FontWeight.bold,
                     ),
                     textAlign: pw.TextAlign.center,
@@ -290,7 +290,7 @@ class PdfService {
                 pw.Center(
                   child: pw.Text(
                     companyPhone,
-                    style: const pw.TextStyle(fontSize: 11),
+                    style: const pw.TextStyle(fontSize: 9),
                     textDirection: pw.TextDirection.ltr,
                   ),
                 ),
@@ -299,7 +299,7 @@ class PdfService {
                   child: pw.Text(
                     'إيصال تحصيل',
                     style: pw.TextStyle(
-                      fontSize: 15,
+                      fontSize: 13,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
@@ -307,18 +307,18 @@ class PdfService {
                 pw.SizedBox(height: 6),
                 pw.Text(
                   'العميل: ${entry.clientName ?? entry.description}',
-                  style: const pw.TextStyle(fontSize: 11),
+                  style: const pw.TextStyle(fontSize: 9.5),
                 ),
                 pw.SizedBox(height: 2),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('التاريخ:', style: const pw.TextStyle(fontSize: 11)),
+                    pw.Text('التاريخ:', style: const pw.TextStyle(fontSize: 9.5)),
                     pw.Directionality(
                       textDirection: pw.TextDirection.ltr,
                       child: pw.Text(
                         _formatDate(date),
-                        style: const pw.TextStyle(fontSize: 11),
+                        style: const pw.TextStyle(fontSize: 9.5),
                       ),
                     ),
                   ],
@@ -327,7 +327,7 @@ class PdfService {
                   pw.SizedBox(height: 2),
                   pw.Text(
                     'المحصل: ${entry.employeeName ?? entry.subtitle}',
-                    style: const pw.TextStyle(fontSize: 11),
+                    style: const pw.TextStyle(fontSize: 9.5),
                   ),
                 ],
                 pw.SizedBox(height: 6),
@@ -336,7 +336,7 @@ class PdfService {
                 pw.Center(
                   child: pw.Text(
                     'شكراً لتعاملكم معنا',
-                    style: const pw.TextStyle(fontSize: 10),
+                    style: const pw.TextStyle(fontSize: 8),
                   ),
                 ),
               ],
@@ -369,15 +369,15 @@ class PdfService {
       children: [
         pw.TableRow(
           children: [
-            _thermalCell('البيان', bold: true, fontSize: 11),
-            _thermalCell('القيمة', bold: true, fontSize: 11),
+            _thermalCell('البيان', bold: true),
+            _thermalCell('القيمة', bold: true),
           ],
         ),
         ...rows.map(
           (row) => pw.TableRow(
             children: [
-              _thermalCell(row.$1, fontSize: 10.5),
-              _thermalCell(row.$2, fontSize: 10.5),
+              _thermalCell(row.$1),
+              _thermalCell(row.$2, bold: true, fontSize: 10.5),
             ],
           ),
         ),
@@ -390,17 +390,17 @@ class PdfService {
       if (invoice.chickenTypesLabel.isNotEmpty)
         ('نوع الصنف', invoice.chickenTypesLabel),
       ('العدد', '${invoice.itemCount}'),
-      ('وزن القائم كجم', _num(invoice.displayGrossWeight)),
-      ('الوزن الفارغ كجم', _num(invoice.displayTareWeight)),
-      ('الوزن الصافي كجم', _num(invoice.netWeight)),
-      ('السعر لكل كجم', _num(invoice.pricePerKg)),
-      ('حساب الوجبة بالجنيه', _num(invoice.totalPrice)),
+      ('وزن القائم', _num(invoice.displayGrossWeight)),
+      ('الوزن الفارغ', _num(invoice.displayTareWeight)),
+      ('الوزن الصافي', _num(invoice.netWeight)),
+      ('سعر الكيلو', _num(invoice.pricePerKg)),
+      ('حساب الوجبة بالجنيه المصري', _num(invoice.totalPrice)),
     ];
     if (invoice.balanceBefore != null) {
-      rows.add(('المستحق قبل بالجنيه', _num(invoice.balanceBefore!)));
+      rows.add(('المستحق قبل التحصيل بالجنيه المصري', _num(invoice.balanceBefore!)));
     }
     if (invoice.balanceAfter != null) {
-      rows.add(('المستحق بعد بالجنيه', _num(invoice.balanceAfter!)));
+      rows.add(('المستحق بعد التحصيل بالجنيه المصري', _num(invoice.balanceAfter!)));
     }
 
     return pw.Table(
@@ -703,98 +703,6 @@ class PdfService {
     );
   }
 
-  static const _whatsAppChannel =
-      MethodChannel('com.chickenfarm.chicken_farm/whatsapp');
-
-  /// Shares the PDF into WhatsApp with the file attached.
-  ///
-  /// - Group JID (`…@g.us`): opens that chat with the PDF attached.
-  /// - Invite link (`chat.whatsapp.com/…`): opens the group, then shares the PDF
-  ///   so the same group is first in recent chats (one tap + Send).
-  Future<void> _sharePdfToWhatsApp(
-    PdfInvoiceResult result, {
-    required String message,
-    String? whatsappGroupLink,
-  }) async {
-    final file = await _pdfAsXFile(result);
-    final jid = _whatsAppJidFromStoredLink(whatsappGroupLink);
-    final inviteUrl = _whatsAppInviteUrlFromStoredLink(whatsappGroupLink);
-
-    if (!kIsWeb && Platform.isAndroid) {
-      try {
-        await _whatsAppChannel.invokeMethod<bool>('shareFile', {
-          'path': file.path,
-          'text': message,
-          'mime': 'application/pdf',
-          if (jid != null) 'jid': jid,
-          if (inviteUrl != null) 'inviteUrl': inviteUrl,
-        });
-        return;
-      } catch (_) {
-        // Fall through to system share sheet.
-      }
-    }
-
-    await Share.shareXFiles(
-      [file],
-      text: inviteUrl != null ? '$message\n$inviteUrl' : message,
-      subject: result.filename,
-    );
-  }
-
-  /// Real chat JID for ACTION_SEND targeting (`…@g.us` / `…@s.whatsapp.net`).
-  String? _whatsAppJidFromStoredLink(String? raw) {
-    final value = (raw ?? '').trim();
-    if (value.isEmpty) return null;
-
-    final embedded = RegExp(
-      r'(\d+(?:-\d+)?)@(?:g\.us|s\.whatsapp\.net)',
-      caseSensitive: false,
-    ).firstMatch(value);
-    if (embedded != null) {
-      final local = embedded.group(1)!;
-      final host = value.toLowerCase().contains('@s.whatsapp.net')
-          ? 's.whatsapp.net'
-          : 'g.us';
-      return '$local@$host';
-    }
-
-    // Bare numeric group id — not an invite code (invite codes are alphanumeric).
-    if (RegExp(r'^\d{10,}(-\d+)?$').hasMatch(value)) {
-      return '$value@g.us';
-    }
-
-    return null;
-  }
-
-  /// Normalizes `chat.whatsapp.com` invite links (and bare invite codes).
-  String? _whatsAppInviteUrlFromStoredLink(String? raw) {
-    final value = (raw ?? '').trim();
-    if (value.isEmpty) return null;
-
-    final match = RegExp(
-      r'(?:https?://)?(?:www\.)?chat\.whatsapp\.com/([A-Za-z0-9_-]+)',
-      caseSensitive: false,
-    ).firstMatch(value);
-    if (match != null) {
-      return 'https://chat.whatsapp.com/${match.group(1)}';
-    }
-
-    // Bare invite code (no digits-only — those are treated as JIDs above).
-    if (RegExp(r'^[A-Za-z0-9_-]{16,}$').hasMatch(value) &&
-        RegExp(r'[A-Za-z]').hasMatch(value)) {
-      return 'https://chat.whatsapp.com/$value';
-    }
-
-    return null;
-  }
-
-  /// True when the stored value is only an invite URL (no JID).
-  bool isWhatsAppInviteLinkOnly(String? raw) {
-    if (_whatsAppJidFromStoredLink(raw) != null) return false;
-    return _whatsAppInviteUrlFromStoredLink(raw) != null;
-  }
-
   /// Opens the system print dialog (connected printers + print apps).
   Future<void> printInvoicePdf(InvoiceModel invoice) async {
     final result = await buildInvoicePdf(invoice);
@@ -831,18 +739,9 @@ class PdfService {
     await _sharePdfFile(result, message: _shareMessage(invoice));
   }
 
-  Future<void> shareViaWhatsApp(
-    InvoiceModel invoice, {
-    String? clientPhone,
-    String? whatsappGroupLink,
-  }) async {
+  Future<void> shareViaWhatsApp(InvoiceModel invoice) async {
     final result = await buildInvoicePdf(invoice);
-    final groupLink = whatsappGroupLink ?? invoice.clientWhatsappGroupLink;
-    await _sharePdfToWhatsApp(
-      result,
-      message: _shareMessage(invoice, groupHint: groupLink),
-      whatsappGroupLink: groupLink,
-    );
+    await _sharePdfFile(result, message: _shareMessage(invoice));
   }
 
   Future<void> downloadCollectionPdf(TreasuryEntryItem entry) async {
@@ -850,18 +749,9 @@ class PdfService {
     await _sharePdfFile(result, message: _collectionShareMessage(entry));
   }
 
-  Future<void> shareCollectionViaWhatsApp(
-    TreasuryEntryItem entry, {
-    String? clientPhone,
-    String? whatsappGroupLink,
-  }) async {
+  Future<void> shareCollectionViaWhatsApp(TreasuryEntryItem entry) async {
     final result = await buildCollectionPdf(entry);
-    final groupLink = whatsappGroupLink ?? entry.clientWhatsappGroupLink;
-    await _sharePdfToWhatsApp(
-      result,
-      message: _collectionShareMessage(entry, groupHint: groupLink),
-      whatsappGroupLink: groupLink,
-    );
+    await _sharePdfFile(result, message: _collectionShareMessage(entry));
   }
 
   Future<Directory> _pdfDirectory() async {
@@ -883,34 +773,28 @@ class PdfService {
     return invoicesDir;
   }
 
-  String _shareMessage(InvoiceModel invoice, {String? groupHint}) {
+  String _shareMessage(InvoiceModel invoice) {
     final total =
         CurrencyFormatter.format(invoice.totalPrice, languageCode: 'ar');
     final typeLine = invoice.chickenTypesLabel.isNotEmpty
         ? 'نوع الصنف: ${invoice.chickenTypesLabel}\n'
         : '';
     final client = invoice.clientName ?? '';
-    final hint = (groupHint ?? '').trim().isNotEmpty
-        ? '\n(ابعت لجروب العميل: $client)'
-        : '';
     return 'إيصال توزيع ${invoice.invoiceNumber}\n'
         'العميل: $client\n'
         '$typeLine'
-        'حساب الوجبة: $total$hint';
+        'حساب الوجبة: $total';
   }
 
-  String _collectionShareMessage(TreasuryEntryItem entry, {String? groupHint}) {
+  String _collectionShareMessage(TreasuryEntryItem entry) {
     final paid = CurrencyFormatter.format(
       entry.amountPaid ?? entry.amount,
       languageCode: 'ar',
     );
     final client = entry.clientName ?? entry.description;
-    final hint = (groupHint ?? '').trim().isNotEmpty
-        ? '\n(ابعت لجروب العميل: $client)'
-        : '';
     return 'إيصال تحصيل\n'
         'العميل: $client\n'
-        'المبلغ المحصل: $paid$hint';
+        'المبلغ المحصل: $paid';
   }
 
   String _formatDate(DateTime date) {
@@ -922,8 +806,9 @@ class PdfService {
     final h = hour12.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
     final period = local.hour < 12 ? 'ص' : 'م';
-    // Use printer-safe separators instead of slash/colon glyphs.
-    return '$d-$m-$y | $h-$min $period';
+    // Avoid a pipe between two numeric runs: in an RTL PDF it can be rendered
+    // as a missing glyph and the date and time can appear in the wrong order.
+    return '$d-$m-$y  $h:$min $period';
   }
 }
 

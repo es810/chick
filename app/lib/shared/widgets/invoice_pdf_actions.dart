@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
-import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/invoice_model.dart';
 import '../../services/pdf_service.dart';
@@ -28,20 +27,6 @@ class InvoicePdfActions extends ConsumerStatefulWidget {
 
 class _InvoicePdfActionsState extends ConsumerState<InvoicePdfActions> {
   bool _isLoading = false;
-
-  String? _resolvedGroupLink() {
-    final direct = (widget.whatsappGroupLink ?? widget.invoice.clientWhatsappGroupLink)?.trim();
-    if (direct != null && direct.isNotEmpty) return direct;
-
-    final clients = ref.read(clientsProvider).valueOrNull;
-    if (clients == null) return null;
-    for (final c in clients) {
-      if (c.id == widget.invoice.clientId && c.whatsappGroupLink.trim().isNotEmpty) {
-        return c.whatsappGroupLink.trim();
-      }
-    }
-    return null;
-  }
 
   Future<void> _runPdfAction(
     Future<void> Function() action, {
@@ -102,30 +87,8 @@ class _InvoicePdfActionsState extends ConsumerState<InvoicePdfActions> {
   }
 
   Future<void> _shareWhatsApp() async {
-    final link = _resolvedGroupLink();
-    if (link == null || link.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.whatsappGroupLinkHint),
-            backgroundColor: AppColors.warning,
-          ),
-        );
-      }
-    } else if (pdfService.isWhatsAppInviteLinkOnly(link) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.whatsappInviteLinkWarning),
-          backgroundColor: AppColors.primaryGreen,
-        ),
-      );
-    }
     await _runPdfAction(
-      () => pdfService.shareViaWhatsApp(
-        widget.invoice,
-        clientPhone: widget.clientPhone ?? widget.invoice.clientPhone,
-        whatsappGroupLink: link,
-      ),
+      () => pdfService.shareViaWhatsApp(widget.invoice),
       successMessage: context.l10n.pdfShared,
       // Invite flow opens WhatsApp then share UI — allow more time.
       timeout: const Duration(seconds: 60),
