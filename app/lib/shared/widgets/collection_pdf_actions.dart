@@ -88,7 +88,6 @@ class _CollectionPdfActionsState extends State<CollectionPdfActions> {
   Future<void> _shareWhatsApp() async {
     await _runPdfAction(
       () => pdfService.shareCollectionViaWhatsApp(widget.entry),
-      successMessage: context.l10n.pdfShared,
       timeout: const Duration(seconds: 45),
     );
   }

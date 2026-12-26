@@ -68,6 +68,8 @@ class CollectionRepository {
     var list = remote.where((e) => !deletedIds.contains(e.id)).map((entry) {
       final upd = updateById[entry.id];
       if (upd == null) return entry;
+      final clientId = upd['clientId']?.toString() ?? entry.clientId;
+      final sameClient = clientId == entry.clientId;
       return TreasuryEntryItem(
         id: entry.id,
         category: entry.category,
@@ -75,10 +77,10 @@ class CollectionRepository {
         description: entry.description,
         subtitle: entry.subtitle,
         createdAt: entry.createdAt,
-        clientId: upd['clientId']?.toString() ?? entry.clientId,
-        clientName: entry.clientName,
-        clientPhone: entry.clientPhone,
-        clientWhatsappGroupLink: entry.clientWhatsappGroupLink,
+        clientId: clientId,
+        clientName: sameClient ? entry.clientName : null,
+        clientPhone: sameClient ? entry.clientPhone : null,
+        clientWhatsappGroupLink: sameClient ? entry.clientWhatsappGroupLink : null,
         employeeId: upd['employeeId']?.toString() ?? entry.employeeId,
         employeeName: entry.employeeName,
         collectionDate: DateTime.tryParse(upd['collectionDate']?.toString() ?? '') ??
@@ -97,6 +99,7 @@ class CollectionRepository {
     if (pending.isEmpty) return list;
 
     final clientNames = <String, String>{};
+    final clientPhones = <String, String?>{};
     final cachedClients = _cache.getCached('clients');
     final clientItems = cachedClients?['items'];
     if (clientItems is List) {
@@ -104,7 +107,10 @@ class CollectionRepository {
         if (raw is! Map) continue;
         final id = raw['_id']?.toString() ?? raw['id']?.toString() ?? '';
         final name = raw['name']?.toString() ?? '';
-        if (id.isNotEmpty) clientNames[id] = name;
+        if (id.isNotEmpty) {
+          clientNames[id] = name;
+          clientPhones[id] = raw['phone']?.toString();
+        }
       }
     }
 
@@ -123,6 +129,7 @@ class CollectionRepository {
           description: clientNames[clientId] ?? 'معلّق — مزامنة',
           clientId: clientId,
           clientName: clientNames[clientId],
+          clientPhone: clientPhones[clientId],
           employeeId: payload['employeeId']?.toString(),
           collectionDate:
               DateTime.tryParse(payload['collectionDate']?.toString() ?? ''),
@@ -374,6 +381,8 @@ class CollectionRepository {
           {'id': id, ...body},
           clientMutationId: mutationId,
         );
+        final previous = _collectionFromLocal(id);
+        final sameClient = previous?.clientId == clientId;
         final patched = TreasuryEntryItem(
           id: id,
           category: 'collection',
@@ -386,12 +395,11 @@ class CollectionRepository {
           amountDeducted: amountDeducted,
           balanceBefore: balanceBefore,
           balanceAfter: balanceAfter,
-          createdAt: _collectionFromLocal(id)?.createdAt,
-          clientName: _collectionFromLocal(id)?.clientName,
-          clientPhone: _collectionFromLocal(id)?.clientPhone,
-          clientWhatsappGroupLink:
-              _collectionFromLocal(id)?.clientWhatsappGroupLink,
-          employeeName: _collectionFromLocal(id)?.employeeName,
+          createdAt: previous?.createdAt,
+          clientName: sameClient ? previous?.clientName : null,
+          clientPhone: sameClient ? previous?.clientPhone : null,
+          clientWhatsappGroupLink: sameClient ? previous?.clientWhatsappGroupLink : null,
+          employeeName: previous?.employeeName,
         );
         await _cache.cacheData('collection_$id', _collectionToCacheMap(patched));
         await _upsertCollectionInListCache(patched);

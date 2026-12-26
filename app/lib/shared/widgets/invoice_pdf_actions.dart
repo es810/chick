@@ -89,8 +89,6 @@ class _InvoicePdfActionsState extends ConsumerState<InvoicePdfActions> {
   Future<void> _shareWhatsApp() async {
     await _runPdfAction(
       () => pdfService.shareViaWhatsApp(widget.invoice),
-      successMessage: context.l10n.pdfShared,
-      // Invite flow opens WhatsApp then share UI — allow more time.
       timeout: const Duration(seconds: 60),
     );
   }

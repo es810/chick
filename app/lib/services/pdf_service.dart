@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/invoice_model.dart';
 import '../models/treasury_entry_item.dart';
+import 'whatsapp_recipient.dart';
 
 class PdfInvoiceResult {
   const PdfInvoiceResult({required this.bytes, required this.filename});
@@ -694,8 +695,25 @@ class PdfService {
   Future<void> _sharePdfFile(
     PdfInvoiceResult result, {
     required String message,
+    bool viaWhatsApp = false,
+    String? phone,
   }) async {
     final file = await _pdfAsXFile(result);
+    if (viaWhatsApp && !kIsWeb && Platform.isAndroid) {
+      const channel = MethodChannel('com.chickenfarm.chicken_farm/whatsapp');
+      try {
+        final opened = await channel.invokeMethod<bool>('shareFile', {
+          'path': file.path,
+          'mime': 'application/pdf',
+          'jid': whatsAppRecipient(phone),
+        });
+        if (opened == true) return;
+      } on PlatformException {
+        // WhatsApp unavailable. Keep the PDF accessible via system sharing.
+      } on MissingPluginException {
+        // Some Android hosts do not register the native sharing channel.
+      }
+    }
     await Share.shareXFiles(
       [file],
       text: message,
@@ -741,7 +759,12 @@ class PdfService {
 
   Future<void> shareViaWhatsApp(InvoiceModel invoice) async {
     final result = await buildInvoicePdf(invoice);
-    await _sharePdfFile(result, message: _shareMessage(invoice));
+    await _sharePdfFile(
+      result,
+      message: _shareMessage(invoice),
+      viaWhatsApp: true,
+      phone: invoice.clientPhone,
+    );
   }
 
   Future<void> downloadCollectionPdf(TreasuryEntryItem entry) async {
@@ -751,7 +774,12 @@ class PdfService {
 
   Future<void> shareCollectionViaWhatsApp(TreasuryEntryItem entry) async {
     final result = await buildCollectionPdf(entry);
-    await _sharePdfFile(result, message: _collectionShareMessage(entry));
+    await _sharePdfFile(
+      result,
+      message: _collectionShareMessage(entry),
+      viaWhatsApp: true,
+      phone: entry.clientPhone,
+    );
   }
 
   Future<Directory> _pdfDirectory() async {

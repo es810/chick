@@ -5,6 +5,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chicken_farm/main.dart';
 import 'package:chicken_farm/services/storage_service.dart';
+import 'package:chicken_farm/services/sync_service.dart';
+
+class _LoginTestSync extends Fake implements SyncService {
+  @override
+  void startAutoSync() {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +24,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          syncServiceProvider.overrideWithValue(_LoginTestSync()),
           sharedPreferencesProvider.overrideWithValue(prefs),
           storageServiceProvider.overrideWithValue(
             StorageService(prefs, const FlutterSecureStorage()),

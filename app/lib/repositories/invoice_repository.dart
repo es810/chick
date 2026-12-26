@@ -103,6 +103,7 @@ class InvoiceRepository {
     if (pending.isEmpty) return list;
 
     final clientNames = <String, String>{};
+    final clientPhones = <String, String?>{};
     final cachedClients = _cache.getCached('clients');
     final clientItems = cachedClients?['items'];
     if (clientItems is List) {
@@ -110,7 +111,10 @@ class InvoiceRepository {
         if (raw is! Map) continue;
         final id = raw['_id']?.toString() ?? raw['id']?.toString() ?? '';
         final name = raw['name']?.toString() ?? '';
-        if (id.isNotEmpty) clientNames[id] = name;
+        if (id.isNotEmpty) {
+          clientNames[id] = name;
+          clientPhones[id] = raw['phone']?.toString();
+        }
       }
     }
 
@@ -149,6 +153,7 @@ class InvoiceRepository {
           totalPrice: totalPrice,
           paymentStatus: 'pending',
           clientName: clientNames[clientId] ?? 'عميل',
+          clientPhone: clientPhones[clientId],
           createdAt: DateTime.tryParse(item['timestamp']?.toString() ?? '') ??
               DateTime.now(),
         ),
@@ -172,10 +177,11 @@ class InvoiceRepository {
       totalWeight += line.weight;
       totalPrice += line.weight * line.unitPrice;
     }
+    final clientId = upd['clientId']?.toString() ?? inv.clientId;
     return InvoiceModel(
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
-      clientId: upd['clientId']?.toString() ?? inv.clientId,
+      clientId: clientId,
       employeeId: inv.employeeId,
       items: items,
       itemCount: (upd['itemCount'] as num?)?.toInt() ?? items.length,
@@ -184,7 +190,8 @@ class InvoiceRepository {
       totalWeight: totalWeight,
       totalPrice: totalPrice,
       paymentStatus: inv.paymentStatus,
-      clientName: inv.clientName,
+      clientName: clientId == inv.clientId ? inv.clientName : null,
+      clientPhone: clientId == inv.clientId ? inv.clientPhone : null,
       notes: upd['notes']?.toString() ?? inv.notes,
       createdAt: inv.createdAt,
     );
